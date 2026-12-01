@@ -1,13 +1,8 @@
 import React from 'react'
-import DateDisplay from '../components/DateDisplay'
+import AuthForm from '../components/AuthForm'
 
 const HomePage: React.FC = () => {
-    return (
-        <div className="relative w-full flex flex-col items-center justify-center">
-            <h1 className="text-7xl">Hello world!</h1>
-            <DateDisplay />
-        </div>
-    )
+    return <AuthForm />
 }
 
 export default HomePage
