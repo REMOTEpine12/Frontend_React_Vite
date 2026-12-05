@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, Eye, EyeOff, LibraryBig, LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { getAuthErrorMessage, login, register, type RegistrationData } from '../services/authService'
 import './AuthForm.css'
 
 type AuthMode = 'login' | 'register'
@@ -9,7 +10,12 @@ const AuthForm = () => {
     const [showPassword, setShowPassword] = useState(false)
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
+    const [nombre, setNombre] = useState('')
+    const [apellidoPaterno, setApellidoPaterno] = useState('')
+    const [apellidoMaterno, setApellidoMaterno] = useState('')
     const [message, setMessage] = useState('')
+    const [messageType, setMessageType] = useState<'error' | 'success'>('error')
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const isRegistering = mode === 'register'
 
@@ -18,18 +24,53 @@ const AuthForm = () => {
         setShowPassword(false)
         setPassword('')
         setConfirmPassword('')
+        setNombre('')
+        setApellidoPaterno('')
+        setApellidoMaterno('')
         setMessage('')
     }
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
 
         if (isRegistering && password !== confirmPassword) {
+            setMessageType('error')
             setMessage('Las contraseñas no coinciden. Verifícalas e inténtalo de nuevo.')
             return
         }
 
-        setMessage('Esta pantalla aún no está conectada al servidor. No se enviaron tus datos.')
+        const formData = new FormData(event.currentTarget)
+        const email = String(formData.get('email') ?? '')
+        setMessage('')
+        setIsSubmitting(true)
+
+        try {
+            const session = isRegistering
+                ? await register({
+                    nombre,
+                    apellidoPaterno,
+                    apellidoMaterno,
+                    email,
+                    password
+                } satisfies RegistrationData)
+                : await login(email, password)
+
+            try {
+                sessionStorage.setItem('authSession', JSON.stringify(session))
+            } catch {
+                setMessageType('error')
+                setMessage('La sesión inició, pero el navegador no pudo guardarla. Revisa la configuración de almacenamiento.')
+                return
+            }
+
+            setMessageType('success')
+            setMessage(`¡Bienvenido${session.user.nombre ? `, ${session.user.nombre}` : ''}! Tu sesión está activa en esta pestaña.`)
+        } catch (error) {
+            setMessageType('error')
+            setMessage(getAuthErrorMessage(error))
+        } finally {
+            setIsSubmitting(false)
+        }
     }
 
     return (
@@ -73,6 +114,7 @@ const AuthForm = () => {
                                 aria-selected={!isRegistering}
                                 aria-controls="auth-form"
                                 className={!isRegistering ? 'auth-tab auth-tab-active' : 'auth-tab'}
+                                disabled={isSubmitting}
                                 onClick={() => changeMode('login')}
                             >
                                 Iniciar sesión
@@ -84,6 +126,7 @@ const AuthForm = () => {
                                 aria-selected={isRegistering}
                                 aria-controls="auth-form"
                                 className={isRegistering ? 'auth-tab auth-tab-active' : 'auth-tab'}
+                                disabled={isSubmitting}
                                 onClick={() => changeMode('register')}
                             >
                                 Crear cuenta
@@ -94,16 +137,56 @@ const AuthForm = () => {
                             id="auth-form"
                             aria-label={isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
                             aria-labelledby={isRegistering ? 'register-tab' : 'login-tab'}
+                            aria-busy={isSubmitting}
                             onSubmit={handleSubmit}
                         >
                             {isRegistering && (
-                                <label className="auth-field">
-                                    <span>Nombre completo</span>
-                                    <span className="auth-input-wrap">
-                                        <UserRound aria-hidden="true" size={18} />
-                                        <input type="text" name="name" placeholder="Tu nombre" autoComplete="name" required />
-                                    </span>
-                                </label>
+                                <>
+                                    <label className="auth-field">
+                                        <span>Nombre</span>
+                                        <span className="auth-input-wrap">
+                                            <UserRound aria-hidden="true" size={18} />
+                                            <input
+                                                type="text"
+                                                name="nombre"
+                                                placeholder="Tu nombre"
+                                                autoComplete="given-name"
+                                                value={nombre}
+                                                onChange={(event) => setNombre(event.target.value)}
+                                                required
+                                            />
+                                        </span>
+                                    </label>
+                                    <label className="auth-field">
+                                        <span>Apellido paterno</span>
+                                        <span className="auth-input-wrap">
+                                            <UserRound aria-hidden="true" size={18} />
+                                            <input
+                                                type="text"
+                                                name="apellidoPaterno"
+                                                placeholder="Tu apellido paterno"
+                                                autoComplete="family-name"
+                                                value={apellidoPaterno}
+                                                onChange={(event) => setApellidoPaterno(event.target.value)}
+                                                required
+                                            />
+                                        </span>
+                                    </label>
+                                    <label className="auth-field">
+                                        <span>Apellido materno</span>
+                                        <span className="auth-input-wrap">
+                                            <UserRound aria-hidden="true" size={18} />
+                                            <input
+                                                type="text"
+                                                name="apellidoMaterno"
+                                                placeholder="Tu apellido materno"
+                                                value={apellidoMaterno}
+                                                onChange={(event) => setApellidoMaterno(event.target.value)}
+                                                required
+                                            />
+                                        </span>
+                                    </label>
+                                </>
                             )}
 
                             <label className="auth-field">
@@ -124,6 +207,7 @@ const AuthForm = () => {
                                         placeholder="Mínimo 8 caracteres"
                                         autoComplete={isRegistering ? 'new-password' : 'current-password'}
                                         minLength={8}
+                                        maxLength={72}
                                         value={password}
                                         onChange={(event) => setPassword(event.target.value)}
                                         required
@@ -151,6 +235,7 @@ const AuthForm = () => {
                                             placeholder="Repite tu contraseña"
                                             autoComplete="new-password"
                                             minLength={8}
+                                            maxLength={72}
                                             value={confirmPassword}
                                             onChange={(event) => setConfirmPassword(event.target.value)}
                                             required
@@ -160,13 +245,13 @@ const AuthForm = () => {
                             )}
 
                             {message && (
-                                <p className="auth-message" role="status" aria-live="polite">
+                                <p className={`auth-message auth-message-${messageType}`} role="status" aria-live="polite">
                                     {message}
                                 </p>
                             )}
 
-                            <button className="auth-submit" type="submit">
-                                {isRegistering ? 'Crear mi cuenta' : 'Iniciar sesión'}
+                            <button className="auth-submit" type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? 'Conectando...' : isRegistering ? 'Crear mi cuenta' : 'Iniciar sesión'}
                                 <ArrowRight aria-hidden="true" size={18} />
                             </button>
                         </form>

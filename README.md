@@ -43,3 +43,14 @@ pnpm dev
 
 ```
 
+## Conexión local de autenticación
+
+Inicia primero el backend `Backend_Personal` con `pnpm dev` (API en
+`http://localhost:3000`) y después el frontend con `pnpm dev` (Vite en
+`http://localhost:5173`). Vite reenvía las solicitudes `/api` a la API local;
+el formulario usa `POST /auth/register` y `POST /auth/login`.
+
+El backend necesita PostgreSQL y su propia configuración local para iniciar.
+El frontend guarda la sesión recibida únicamente en `sessionStorage` de la
+pestaña actual.
+

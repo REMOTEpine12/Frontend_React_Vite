@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const CustomAxios = axios.create()
+const CustomAxios = axios.create({ baseURL: '/api' })
 
 const toCamelCase: any = (object: any) => {
     let transformedObject = object
