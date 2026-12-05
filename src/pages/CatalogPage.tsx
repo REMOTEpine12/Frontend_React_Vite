@@ -1,5 +1,5 @@
-import LibraryApp from '../library/App'
-import '../library/styles.css'
+import LibraryApp from '../catalogos/catalogo.libros'
+import '../catalogos/styles.css'
 
 const CatalogPage = () => <LibraryApp />
 

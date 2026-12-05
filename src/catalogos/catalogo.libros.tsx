@@ -8,26 +8,7 @@ import BookDetails from "./components/BookDetails";
 
 import { getBooks } from "./services/bookService";
 import type { Book } from "./types";
-
-function normalize(text: string) {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function loadFavorites(): string[] {
-  try {
-    const stored = localStorage.getItem("library-favorites");
-    const data = stored ? JSON.parse(stored) : [];
-
-    return Array.isArray(data)
-      ? data.filter((id) => typeof id === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
+import { loadFavorites, normalize } from "./utils/catalogUtils";
 
 export default function App() {
   const [books, setBooks] = useState<Book[]>([]);
