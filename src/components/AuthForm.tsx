@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, Eye, EyeOff, LibraryBig, LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { ROUTES } from '../resources/routes-constants'
 import { getAuthErrorMessage, login, register, type RegistrationData } from '../services/authService'
 import './AuthForm.css'
 
 type AuthMode = 'login' | 'register'
 
 const AuthForm = () => {
+    const navigate = useNavigate()
     const [mode, setMode] = useState<AuthMode>('login')
     const [showPassword, setShowPassword] = useState(false)
     const [password, setPassword] = useState('')
@@ -63,8 +66,7 @@ const AuthForm = () => {
                 return
             }
 
-            setMessageType('success')
-            setMessage(`¡Bienvenido${session.user.nombre ? `, ${session.user.nombre}` : ''}! Tu sesión está activa en esta pestaña.`)
+            navigate(ROUTES.CATALOG_ROUTE, { replace: true })
         } catch (error) {
             setMessageType('error')
             setMessage(getAuthErrorMessage(error))

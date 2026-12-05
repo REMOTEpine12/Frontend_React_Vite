@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import * as authService from '../../services/authService'
 import type { AuthSession } from '../../services/authService'
 import AuthForm from '../../components/AuthForm'
@@ -26,7 +27,11 @@ describe('AuthForm', () => {
 
     it('sends login credentials and stores the returned session locally', async () => {
         const login = vi.spyOn(authService, 'login').mockResolvedValue(session)
-        render(<AuthForm />)
+        render(
+            <MemoryRouter>
+                <AuthForm />
+            </MemoryRouter>
+        )
 
         fireEvent.change(screen.getByLabelText(/correo electrónico/i), {
             target: { value: 'ana@example.com' }
@@ -40,12 +45,15 @@ describe('AuthForm', () => {
             expect(login).toHaveBeenCalledWith('ana@example.com', 'ClaveSegura123')
             expect(sessionStorage.getItem('authSession')).toBe(JSON.stringify(session))
         })
-        expect(screen.getByRole('status')).toHaveTextContent(/tu sesión está activa/i)
     })
 
     it('sends all required registration fields and prevents submission when passwords differ', async () => {
         const register = vi.spyOn(authService, 'register').mockResolvedValue(session)
-        render(<AuthForm />)
+        render(
+            <MemoryRouter>
+                <AuthForm />
+            </MemoryRouter>
+        )
         fireEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
 
         fireEvent.change(screen.getByLabelText(/^nombre$/i), { target: { value: 'Ana' } })
