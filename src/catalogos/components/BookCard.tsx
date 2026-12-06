@@ -5,6 +5,7 @@ import type { Book } from "../types";
 interface Props {
   book: Book;
   favorite: boolean;
+  favoriteDisabled: boolean;
   onFavorite: () => void;
   onDetails: () => void;
 }
@@ -12,6 +13,7 @@ interface Props {
 export default function BookCard({
   book,
   favorite,
+  favoriteDisabled,
   onFavorite,
   onDetails
 }: Props) {
@@ -27,8 +29,9 @@ export default function BookCard({
         <button
           className={`favorite-button ${favorite ? "selected" : ""}`}
           onClick={onFavorite}
-          aria-label="Cambiar favorito"
+          aria-label={favorite ? "Quitar de favoritos" : "Agregar a favoritos"}
           aria-pressed={favorite}
+          disabled={favoriteDisabled}
         >
           <Heart
             size={20}

@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, SearchX, LibraryBig } from "lucide-react";
 
+import { getAuthErrorMessage, getStoredAccessToken } from "../services/authService";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import BookCard from "./components/BookCard";
 import BookDetails from "./components/BookDetails";
 
 import { getBooks } from "./services/bookService";
+import {
+  addFavoriteBook,
+  getFavoriteBooks,
+  removeFavoriteBook
+} from "./services/favoriteBookService";
 import type { Book } from "./types";
-import { loadFavorites, normalize } from "./utils/catalogUtils";
+import { normalize } from "./utils/catalogUtils";
 
 export default function App() {
   const [books, setBooks] = useState<Book[]>([]);
@@ -18,8 +24,11 @@ export default function App() {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
-  const [favorites, setFavorites] =
-    useState<string[]>(loadFavorites);
+  const [favoriteIdsByBookId, setFavoriteIdsByBookId] =
+    useState<Record<string, string>>({});
+  const [favoritesLoading, setFavoritesLoading] = useState(true);
+  const [favoritesError, setFavoritesError] = useState("");
+  const [favoriteBusyId, setFavoriteBusyId] = useState<string | null>(null);
 
   const [selectedBook, setSelectedBook] =
     useState<Book | null>(null);
@@ -27,6 +36,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [favoritesRetry, setFavoritesRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,7 +45,7 @@ export default function App() {
       .then(setBooks)
       .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(err.message);
+          setError(getAuthErrorMessage(err));
         }
       })
       .finally(() => {
@@ -48,15 +58,37 @@ export default function App() {
   }, [retry]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        "library-favorites",
-        JSON.stringify(favorites)
-      );
-    } catch {
-      // La app puede seguir funcionando sin almacenamiento.
-    }
-  }, [favorites]);
+    const controller = new AbortController();
+    setFavoritesLoading(true);
+    setFavoritesError("");
+
+    const loadFavoriteBooks = async () => {
+      try {
+        const accessToken = getStoredAccessToken();
+        const favoriteBooks = await getFavoriteBooks(accessToken, controller.signal);
+        if (!controller.signal.aborted) {
+          const favorites: Record<string, string> = {};
+          favoriteBooks.forEach((favorite) => {
+            if (favorite.estatus && favorite.idBooks !== null) {
+              favorites[String(favorite.idBooks)] = String(favorite.idFavoriteBooks);
+            }
+          });
+          setFavoriteIdsByBookId(favorites);
+        }
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setFavoritesError(getAuthErrorMessage(loadError));
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setFavoritesLoading(false);
+        }
+      }
+    };
+
+    void loadFavoriteBooks();
+    return () => controller.abort();
+  }, [favoritesRetry]);
 
   const categories = useMemo(
     () => [
@@ -84,7 +116,7 @@ export default function App() {
 
       const matchesFavorites =
         !onlyFavorites ||
-        favorites.includes(String(book.id));
+        Object.hasOwn(favoriteIdsByBookId, String(book.id));
 
       return (
         matchesSearch &&
@@ -99,17 +131,36 @@ export default function App() {
     category,
     onlyAvailable,
     onlyFavorites,
-    favorites
+    favoriteIdsByBookId
   ]);
 
-  function toggleFavorite(id: string | number) {
+  async function toggleFavorite(id: string | number) {
     const key = String(id);
+    setFavoriteBusyId(key);
+    setFavoritesError("");
 
-    setFavorites((previous) =>
-      previous.includes(key)
-        ? previous.filter((item) => item !== key)
-        : [...previous, key]
-    );
+    try {
+      const accessToken = getStoredAccessToken();
+      const favoriteId = favoriteIdsByBookId[key];
+      if (favoriteId) {
+        await removeFavoriteBook(favoriteId, accessToken);
+        setFavoriteIdsByBookId((previous) => {
+          const next = { ...previous };
+          delete next[key];
+          return next;
+        });
+      } else {
+        const favorite = await addFavoriteBook(key, accessToken);
+        setFavoriteIdsByBookId((previous) => ({
+          ...previous,
+          [key]: String(favorite.idFavoriteBooks)
+        }));
+      }
+    } catch (favoriteError) {
+      setFavoritesError(getAuthErrorMessage(favoriteError));
+    } finally {
+      setFavoriteBusyId(null);
+    }
   }
 
   function resetFilters() {
@@ -121,7 +172,7 @@ export default function App() {
   return (
     <>
       <Header
-        favoritesCount={favorites.length}
+        favoritesCount={Object.keys(favoriteIdsByBookId).length}
         onlyFavorites={onlyFavorites}
         onCatalog={() => {
           setOnlyFavorites(false);
@@ -136,6 +187,18 @@ export default function App() {
       <Hero query={query} onSearch={setQuery} />
 
       <main className="catalog">
+        {favoritesError && (
+          <div className="empty-state" role="alert">
+            <p>{favoritesError}</p>
+            <button
+              className="primary-button"
+              onClick={() => setFavoritesRetry((value) => value + 1)}
+            >
+              Reintentar favoritos
+            </button>
+          </div>
+        )}
+
         <section className="stats">
           <div>
             <strong>{books.length}</strong>
@@ -243,7 +306,8 @@ export default function App() {
                   <BookCard
                     key={book.id}
                     book={book}
-                    favorite={favorites.includes(String(book.id))}
+                    favorite={Object.hasOwn(favoriteIdsByBookId, String(book.id))}
+                    favoriteDisabled={favoritesLoading || favoriteBusyId !== null}
                     onFavorite={() => toggleFavorite(book.id)}
                     onDetails={() => setSelectedBook(book)}
                   />

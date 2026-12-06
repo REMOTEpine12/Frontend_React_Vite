@@ -39,6 +39,26 @@ export async function login(email: string, password: string): Promise<AuthSessio
     return response.data.data
 }
 
+export function getStoredAccessToken(): string {
+    const storedSession = sessionStorage.getItem('authSession')
+    if (!storedSession) {
+        throw new Error('No se encontró una sesión activa. Inicia sesión nuevamente.')
+    }
+
+    let session: Partial<AuthSession>
+    try {
+        session = JSON.parse(storedSession) as Partial<AuthSession>
+    } catch {
+        throw new Error('La sesión guardada no es válida. Inicia sesión nuevamente.')
+    }
+
+    if (typeof session.accessToken !== 'string' || session.accessToken.length === 0) {
+        throw new Error('La sesión no contiene un token válido. Inicia sesión nuevamente.')
+    }
+
+    return session.accessToken
+}
+
 export function getAuthErrorMessage(error: unknown): string {
     if (isAxiosError<{ error?: { message?: string } }>(error)) {
         const message = error.response?.data?.error?.message
@@ -49,6 +69,10 @@ export function getAuthErrorMessage(error: unknown): string {
         if (!error.response) {
             return 'No fue posible conectar con la API local. Verifica que el backend esté ejecutándose en el puerto 3000.'
         }
+    }
+
+    if (error instanceof Error) {
+        return error.message
     }
 
     return 'Ocurrió un error inesperado. Inténtalo nuevamente.'

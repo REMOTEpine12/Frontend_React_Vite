@@ -52,5 +52,8 @@ el formulario usa `POST /auth/register` y `POST /auth/login`.
 
 El backend necesita PostgreSQL y su propia configuración local para iniciar.
 El frontend guarda la sesión recibida únicamente en `sessionStorage` de la
-pestaña actual.
+pestaña actual. El catálogo consulta los libros con `GET /books`; los favoritos
+se consultan y guardan mediante `/favorite-books`, asociados a la cuenta activa.
+Las portadas se mantienen temporalmente hardcodeadas por ISBN en
+`src/catalogos/data/books.ts`.
 
